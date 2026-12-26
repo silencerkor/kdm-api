@@ -19,7 +19,7 @@ export default async function handler(req, res) {
 
       try {
         const r = await fetch(url)
-        if (!r.ok) continue
+        if (!r.ok) break outer
 
         const text = await r.text()
         const lines = text.split('\n')
