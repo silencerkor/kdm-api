@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   for (const a of letters) {
     for (const b of letters) {
       const suffix = a + b
-      const url = `https://raw.githubusercontent.com/silenceror/kdm-api/refs/heads/main/${prefix}_${suffix}`
+      const url = `https://raw.githubusercontent.com/silencerkor/kdm-api/main/${prefix}_${suffix}`
 
       try {
         const r = await fetch(url)
