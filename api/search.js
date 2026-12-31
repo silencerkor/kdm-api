@@ -1,67 +1,89 @@
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
 
-  const { nama, type } = req.query
-
-  if (!nama) return res.status(400).json({ error: 'nama required' })
-
-  const nama_upper = nama.toUpperCase()
-  const prefix = type === 'pengurus' ? 'pengurus' : 'anggota'
-  const results = []
-
-  const letters = 'abcdefghijklmnopqrstuvwxyz'
-
-  outer:
-  for (const a of letters) {
-    for (const b of letters) {
-      const suffix = a + b
-      const url = `https://raw.githubusercontent.com/silencerkor/kdm-api/main/${prefix}_${suffix}`
-
-      try {
-        const r = await fetch(url)
-        if (!r.ok) break outer
-
-        const text = await r.text()
-
-try {
-  const parsed = JSON.parse(text)
-
-  const items = Array.isArray(parsed) ? parsed : [parsed]
-
-  for (const item of items) {
-    if (
-      item.name &&
-      item.name.toUpperCase().includes(nama_upper)
-    ) {
-      results.push(item)
-    }
+  if (req.method !== 'GET') {
+    return res.status(405).json({
+      status: 'error',
+      message: 'Method not allowed'
+    })
   }
-} catch (e) {
-  console.error('Format JSON tidak valid')
-}
-          buffer += line
-          if (line.trim() === '};' || line.trim() === '}') {
-            try {
-              const clean = buffer.trim().replace(/,$/, '')
-              const item = JSON.parse(clean)
-              if (item.name && item.name.toUpperCase().includes(nama_upper)) {
-                results.push(item)
-              }
-            } catch(e) {}
-            buffer = ''
-          }
-        }
-      } catch(e) {
-        break outer
+
+  try {
+    const { nama, type } = req.query
+
+    if (!nama) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'nama required'
+      })
+    }
+
+    const prefix = type === 'pengurus'
+      ? 'pengurus_'
+      : 'anggota_'
+
+    const keyword = nama.trim().toUpperCase()
+
+    const response = await fetch(
+      'https://api.github.com/repos/silencerkor/kdm-api/contents/'
+    )
+
+    if (!response.ok) {
+      throw new Error('Gagal mengambil daftar file GitHub')
+    }
+
+    const files = await response.json()
+
+    const databaseFiles = files.filter(file =>
+      file.type === 'file' &&
+      file.name.startsWith(prefix)
+    )
+
+    const results = []
+
+    for (const file of databaseFiles) {
+      const r = await fetch(file.download_url)
+
+      if (!r.ok) {
+        continue
       }
 
-      if (results.length >= 10) break outer
-    }
-  }
+      const content = await r.json()
 
-  res.json({
-    status: 'success',
-    total: results.length,
-    data: results
-  })
+      const items = Array.isArray(content)
+        ? content
+        : [content]
+
+      for (const item of items) {
+        if (
+          typeof item.name === 'string' &&
+          item.name.toUpperCase().includes(keyword)
+        ) {
+          results.push({
+            name: item.name,
+            role: item.role ?? null,
+            position: item.position ?? null
+          })
+        }
+
+        if (results.length >= 10) break
+      }
+
+      if (results.length >= 10) break
+    }
+
+    return res.status(200).json({
+      status: 'success',
+      total: results.length,
+      data: results
+    })
+
+  } catch (error) {
+    console.error('SEARCH ERROR:', error)
+
+    return res.status(500).json({
+      status: 'error',
+      message: 'Database search failed'
+    })
+  }
 }
