@@ -48,7 +48,15 @@ export default async function handler(req, res) {
         continue
       }
 
-      const content = await r.json()
+      let content
+
+try {
+  const raw = await r.text()
+  content = JSON.parse(raw)
+} catch (error) {
+  console.error('File JSON dilewati:', file.name)
+  continue
+}
 
       const items = Array.isArray(content)
         ? content
