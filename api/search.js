@@ -22,10 +22,23 @@ export default async function handler(req, res) {
         if (!r.ok) break outer
 
         const text = await r.text()
-        const lines = text.split('\n')
 
-        let buffer = ''
-        for (const line of lines) {
+try {
+  const parsed = JSON.parse(text)
+
+  const items = Array.isArray(parsed) ? parsed : [parsed]
+
+  for (const item of items) {
+    if (
+      item.name &&
+      item.name.toUpperCase().includes(nama_upper)
+    ) {
+      results.push(item)
+    }
+  }
+} catch (e) {
+  console.error('Format JSON tidak valid')
+}
           buffer += line
           if (line.trim() === '};' || line.trim() === '}') {
             try {
