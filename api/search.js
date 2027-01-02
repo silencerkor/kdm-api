@@ -1,97 +1,53 @@
+
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-
-  if (req.method !== 'GET') {
-    return res.status(405).json({
-      status: 'error',
-      message: 'Method not allowed'
-    })
-  }
-
   try {
-    const { nama, type } = req.query
+    const url = req.query.url
 
-    if (!nama) {
+    if (!url || !url.startsWith(
+      'https://raw.githubusercontent.com/'
+    )) {
       return res.status(400).json({
         status: 'error',
-        message: 'nama required'
+        message: 'URL GitHub raw tidak valid'
       })
     }
 
-    const prefix = type === 'pengurus'
-      ? 'pengurus_'
-      : 'anggota_'
-
-    const keyword = nama.trim().toUpperCase()
-
-    const response = await fetch(
-      'https://api.github.com/repos/silencerkor/kdm-api/contents/'
-    )
+    const response = await fetch(url)
 
     if (!response.ok) {
-      throw new Error('Gagal mengambil daftar file GitHub')
+      return res.status(502).json({
+        status: 'error',
+        message: 'Download gagal',
+        upstreamStatus: response.status
+      })
     }
 
-    const files = await response.json()
+    const raw = await response.text()
 
-    const databaseFiles = files.filter(file =>
-      file.type === 'file' &&
-      file.name.startsWith(prefix)
-    )
+    let parsed
 
-    const results = []
-
-    for (const file of databaseFiles) {
-      const r = await fetch(file.download_url)
-
-      if (!r.ok) {
-        continue
-      }
-
-      let content
-
-try {
-  const raw = await r.text()
-  content = JSON.parse(raw)
-} catch (error) {
-  console.error('File JSON dilewati:', file.name)
-  continue
-}
-
-      const items = Array.isArray(content)
-        ? content
-        : [content]
-
-      for (const item of items) {
-        if (
-          typeof item.name === 'string' &&
-          item.name.toUpperCase().includes(keyword)
-        ) {
-          results.push({
-            name: item.name,
-            role: item.role ?? null,
-            position: item.position ?? null
-          })
-        }
-
-        if (results.length >= 10) break
-      }
-
-      if (results.length >= 10) break
+    try {
+      parsed = JSON.parse(raw)
+    } catch (error) {
+      return res.status(200).json({
+        status: 'invalid_json',
+        bytes: Buffer.byteLength(raw),
+        error: error.message
+      })
     }
 
     return res.status(200).json({
       status: 'success',
-      total: results.length,
-      data: results
+      bytes: Buffer.byteLength(raw),
+      isArray: Array.isArray(parsed),
+      total: Array.isArray(parsed) ? parsed.length : 1
     })
 
   } catch (error) {
-    console.error('SEARCH ERROR:', error)
-
     return res.status(500).json({
       status: 'error',
-      message: 'Database search failed'
+      message: error.message
     })
   }
 }
+
