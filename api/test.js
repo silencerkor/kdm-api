@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   try {
     // Mengambil file JSON khusus pengujian sintetis
     const url =
-      'https://raw.githubusercontent.com/silencerkor/kdm-api/main/test.json'
+      'https://raw.githubusercontent.com/silencerkor/kdm-api/refs/heads/main/anggota_ab'
 
     const response = await fetch(url)
 
